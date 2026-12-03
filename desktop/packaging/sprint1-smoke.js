@@ -31,6 +31,12 @@
     const attrs={type:'episode',season:1,episode:1,auto_play_data:[{season:1,episode:1},{season:1,episode:2}]};
     view={player,video:player,model:{get:()=>({attributes:attrs,get:key=>attrs[key]})},isDestroyed:()=>false,_streamnestSkipRequested:true};
     Settings.streamnestAutoSkip=true;
+    const setupSource=App.View.Player.prototype.setupSourceControl;
+    setupSource.call(view,{attributes:attrs});
+    assert(!player.el().querySelector('[aria-label="Try another source"]'),'Retry control shown without an alternate');
+    attrs.streamnestCandidates=[{url:'fixture-current'},{url:'fixture-alternate'}];
+    setupSource.call(view,{attributes:attrs});
+    setupSource.call(view,{attributes:attrs});
     App.View.Player.prototype.setupEpisodeControls.call(view);
     view._streamnestSegments=[{type:'intro',start:3,end:18}];
     player.currentTime(4);
@@ -41,18 +47,25 @@
     result.iconAndText=true;
     const next=player.el().querySelector('[aria-label="Next episode"]');
     const previous=player.el().querySelector('[aria-label="Previous episode"]');
+    const source=player.el().querySelector('[aria-label="Try another source"]');
+    assert(source&&player.el().querySelectorAll('[aria-label="Try another source"]').length===1,'Retry control is missing or duplicated');
+    assert(getComputedStyle(source.querySelector('i'),'::before').content!=='none','Retry icon missing');
     assert(next&&previous,'Episode navigation missing');
     assert(player.el().querySelectorAll('[aria-label="Next episode"]').length===1,'Duplicate next control');
     assert(!header.querySelector('.streamnest-episode-nav'),'Episode controls leaked into title header');
     const bar=player.el().querySelector('.vjs-control-bar:not(.player-header-background)'),pause=bar.querySelector('.vjs-play-control');
     assert(next.parentElement===bar&&previous.parentElement===bar,'Episode controls not in playback toolbar');
     assert(pause.nextElementSibling===previous&&previous.nextElementSibling===next,'Episode controls not beside Pause');
+    assert(next.nextElementSibling===source&&source.parentElement===bar,'Retry control is outside the playback toolbar');
     assert(!next.textContent.trim()&&!previous.textContent.trim(),'Navigation should use icons and hover labels');
     for(const size of [[960,540],[640,360],[2560,1440]]){
       player.dimensions(size[0],size[1]);player.el().style.width=size[0]+'px';player.el().style.height=size[1]+'px';
       player.el().classList.toggle('vjs-fullscreen',size[0]>2000);player.userActive(true);await wait(100);
       const n=next.getBoundingClientRect(),p=pause.getBoundingClientRect(),seek=bar.querySelector('.vjs-progress-control').getBoundingClientRect();
       assert(Math.abs((n.top+n.height/2)-(p.top+p.height/2))<3,'Navigation baseline differs from Pause');
+      const r=source.getBoundingClientRect(),time=bar.querySelector('.vjs-current-time').getBoundingClientRect();
+      assert(Math.abs((r.top+r.height/2)-(p.top+p.height/2))<3,'Retry control baseline differs from Pause');
+      assert(r.right<=time.left&&bar.querySelector('.vjs-duration').getBoundingClientRect().right<=seek.left,'Retry, timestamp and seek controls overlap '+JSON.stringify({r,time,seek,children:[...bar.children].map(c=>[c.className,c.offsetLeft,c.offsetWidth])}));
       assert(n.right<seek.left&&n.width<=32&&n.height<=32,'Navigation overlaps seek bar or has oversized styling');
       assert(getComputedStyle(next).backgroundColor==='rgba(0, 0, 0, 0)','Navigation has a floating button background');
     }

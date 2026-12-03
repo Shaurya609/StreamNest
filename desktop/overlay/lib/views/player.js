@@ -2,6 +2,21 @@
     'use strict';
 
     var _this;
+    function stylePlaybackActions(player) {
+        const element=$(player.el());
+        if(element.find('.streamnest-player-action-style').length)return;
+        element.append(`<style class="streamnest-player-action-style">
+              .vjs-popcorn-skin .streamnest-player-action{position:relative;float:left;top:17px;width:28px;min-width:0;height:30px;margin:0 0 0 8px;padding:0;border:0;border-radius:0;background:transparent;color:#fff;font-size:14px;line-height:30px;cursor:pointer}
+              .vjs-popcorn-skin .streamnest-player-action:before{display:none}
+              .vjs-popcorn-skin .streamnest-player-action i{font-family:"Font Awesome 6 Free";font-weight:900;font-size:14px;line-height:30px}
+              .vjs-popcorn-skin .streamnest-player-action:hover{filter:brightness(.7)}
+              .vjs-popcorn-skin .streamnest-player-action:focus{outline:1px solid #fff;outline-offset:1px}
+              .vjs-popcorn-skin .streamnest-player-action:disabled{opacity:.35;cursor:default}
+              .vjs-popcorn-skin .streamnest-episode-bar .vjs-progress-control{left:270px}
+              .vjs-popcorn-skin .streamnest-source-bar .vjs-progress-control{left:226px;transition:height .1s,top .1s!important}
+              .vjs-popcorn-skin .streamnest-episode-bar.streamnest-source-bar .vjs-progress-control{left:306px}
+        </style>`);
+    }
     var Player = Marionette.View.extend({
         template: '#player-tpl',
         className: 'player',
@@ -336,16 +351,7 @@
             // set volume
             this.player.volume(Settings.playerVolume);
             const tm=this.model.get('torrentModel');
-            if(tm && (tm.get('streamnestCandidates')||[]).length>1){
-                const control=$('<button class="vjs-control vjs-button" title="Try another source" aria-label="Try another source">↻</button>');
-                $(this.player.el()).find('.vjs-control-bar:not(.player-header-background)').append(control);
-                control.on('click',()=>{
-                    const attrs=require('./butter-provider/streamnest-episodes').nextAttempt(tm.attributes);
-                    if(!attrs)return;
-                    this.dontTouchFS=true;this.closePlayer();App.vent.trigger('stream:start',new Backbone.Model(attrs));
-                });
-            }
-
+            this.setupSourceControl(tm);
             this.setupEpisodeControls();
             // resume position
             const recoveryPosition=tm&&tm.get('streamnestRecoveryPosition');
@@ -706,26 +712,37 @@
                 this.dontTouchFS=true;this.closePlayer();App.vent.trigger('stream:start',new Backbone.Model(attrs));
             }).catch(error=>{if(this.isDestroyed())return;this._streamnestNavigating=false;this._streamnestNavButtons&&this._streamnestNavButtons.each(function(){const button=$(this);button.prop('disabled',!require('./butter-provider/streamnest-playback').neighbour(tm.attributes,Number(button.attr('data-direction'))));});$('.notification_alert').text(error.message).fadeIn('fast').delay(4000).fadeOut('fast');});
         },
+        setupSourceControl: function(tm){
+            const episodes=require('./butter-provider/streamnest-episodes');
+            if(!tm||!episodes.nextAttempt(tm.attributes))return;
+            const bar=$(this.player.el()).find('.vjs-control-bar:not(.player-header-background)').first();
+            const play=bar.find('.vjs-play-control');
+            if(!play.length||bar.hasClass('streamnest-source-bar'))return;
+            stylePlaybackActions(this.player);
+            bar.addClass('streamnest-source-bar');
+            const control=$('<button type="button" class="vjs-control vjs-button streamnest-player-action" title="Try another source" aria-label="Try another source"><i class="fa fa-rotate-right" aria-hidden="true"></i></button>');
+            control.on('click',()=>{
+                const attrs=episodes.nextAttempt(tm.attributes);
+                if(!attrs)return;
+                control.prop('disabled',true);
+                this.dontTouchFS=true;this.closePlayer();App.vent.trigger('stream:start',new Backbone.Model(attrs));
+            });
+            play.after(control);
+        },
         setupEpisodeControls: function(){
             const tm=this.model.get('torrentModel');if(this._StreamNestTimer||!tm||tm.get('type')!=='episode'||!Array.isArray(tm.get('auto_play_data')))return;
             const P=require('./butter-provider/streamnest-playback'),bar=$(this.player.el()).find('.vjs-control-bar:not(.player-header-background)');
+            stylePlaybackActions(this.player);
             bar.addClass('streamnest-episode-bar');
             this._streamnestNavButtons=$();
             for(const item of [{direction:-1,label:'Previous episode',icon:'fa-step-backward'},{direction:1,label:'Next episode',icon:'fa-step-forward'}]){
-                const button=$('<button type="button" class="vjs-control vjs-button streamnest-episode-nav"><i class="fa" aria-hidden="true"></i></button>').attr({'title':item.label,'aria-label':item.label,'data-direction':item.direction});
+                const button=$('<button type="button" class="vjs-control vjs-button streamnest-player-action streamnest-episode-nav"><i class="fa" aria-hidden="true"></i></button>').attr({'title':item.label,'aria-label':item.label,'data-direction':item.direction});
                 button.find('i').addClass(item.icon);button.prop('disabled',!P.neighbour(tm.attributes,item.direction));button.on('click',()=>this.navigateEpisode(item.direction));this._streamnestNavButtons=this._streamnestNavButtons.add(button);
             }
             bar.find('.vjs-play-control').after(this._streamnestNavButtons);
             this._streamnestSkip=$('<button type="button" class="vjs-control vjs-button" style="display:none;position:absolute;right:24px;bottom:90px;width:auto;min-width:190px;height:58px;background:#20232bee;z-index:25"><i class="fa fa-fast-forward"></i></button>');
             $(this.player.el()).append(this._streamnestSkip);this._streamnestSkip.on('click',()=>{if(this._streamnestSegment){this._skipCancelled=true;this.player.currentTime(this._streamnestSegment.end);}});
             $(this.player.el()).append(`<style>
-              .vjs-popcorn-skin .streamnest-episode-nav{position:relative;float:left;top:17px;width:28px;min-width:0;height:30px;margin:0 0 0 8px;padding:0;border:0;border-radius:0;background:transparent;color:#fff;font-size:14px;line-height:30px;cursor:pointer}
-              .vjs-popcorn-skin .streamnest-episode-nav:before{display:none}
-              .vjs-popcorn-skin .streamnest-episode-nav i{font-family:"Font Awesome 6 Free";font-weight:900;font-size:14px;line-height:30px}
-              .vjs-popcorn-skin .streamnest-episode-nav:hover{filter:brightness(.7)}
-              .vjs-popcorn-skin .streamnest-episode-nav:focus{outline:1px solid #fff;outline-offset:1px}
-              .vjs-popcorn-skin .streamnest-episode-nav:disabled{opacity:.35;cursor:default}
-              .vjs-popcorn-skin .streamnest-episode-bar .vjs-progress-control{left:270px}
               .video-js .streamnest-skip{border:1px solid #ddd;border-radius:10px;background:#20232bee;color:#fff;padding:6px 18px 14px 48px;line-height:normal;font-size:16px;font-weight:600}
               .video-js .streamnest-skip:before{content:"\\f050";font-family:"Font Awesome 6 Free"!important;font-weight:900;font-size:20px;position:absolute;left:14px;top:9px;width:24px;height:24px;line-height:24px}
               .video-js .streamnest-skip:after{content:"";position:absolute;left:16px;right:16px;bottom:9px;height:4px;border-radius:4px;background:linear-gradient(white,white) left center/var(--skip-progress,0%) 100% no-repeat,#55585e;transition:background-size .5s linear}

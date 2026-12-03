@@ -236,7 +236,7 @@
     },
     {
       "path": "lib/views/player.js",
-      "sha256": "6a1c2aaa3c97f51ba63d54406d27eab27f7d7bb6b179fa20d8a62ef8300e8e53"
+      "sha256": "a43e002aec5a79ae6f452c2a0b57264823a2dd4225f538bc7de67760ce398952"
     },
     {
       "path": "lib/views/quality_selector.js",
