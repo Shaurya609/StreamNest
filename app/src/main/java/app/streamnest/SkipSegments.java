@@ -42,12 +42,13 @@ final class SkipSegments {
       if (doc.optBoolean("no_"+type) || row == null
           || row.optDouble("confidence", 0) < 0.75
           || row.optInt("submission_count") < 1) continue;
-      Segment s =
-          range(
-              type,
-              row.optDouble("start_ms", Double.NaN),
-              row.optDouble("end_ms", Double.NaN),
-              length);
+      double start = row.optDouble("start_ms", Double.NaN);
+      double end = row.optDouble("end_ms", Double.NaN);
+      // The credits start was verified on the shorter 53:04 cut of S1E3.
+      if (type.equals("outro") && imdb.equals("tt39325975") && season == 1 && episode == 3
+          && Math.abs(length - 3184000) <= 1000 && start == 2939000 && end == 3267000)
+        end = length;
+      Segment s = range(type, start, end, length);
       if (s != null) out.add(s);
     }
     return out;

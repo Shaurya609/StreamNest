@@ -8,7 +8,7 @@
     },
     {
       "path": "bootstrap.js",
-      "sha256": "ef7601236c9715f1b166e14bfed16f5f4ed1630fdbad72f1ccdc43de426a61d4"
+      "sha256": "247309d75ec6f8667cd9d39e85e414449c70bb19c171b3e3d7fe4dfb9b6399bc"
     },
     {
       "path": "butter-provider/anime-series-v6.json",
@@ -148,7 +148,7 @@
     },
     {
       "path": "butter-provider/streamnest-playback.js",
-      "sha256": "714ad3df9214abcca09fde54823f212bff3181f7c53e04a0c0d670de5f18876d"
+      "sha256": "21cf9804af51305c09be132f345e3842c23be11e769028d1ba6aa4884c9582e1"
     },
     {
       "path": "butter-provider/streamnest-preload.js",
@@ -176,11 +176,11 @@
     },
     {
       "path": "butter-provider/streamnest-sync-crypto.js",
-      "sha256": "b151a660e14ed9b578e3e85810b1f1836a0c998068b28b66ccf004afb2dea366"
+      "sha256": "88c2522f1d2d29643ee5d46f6e0daed8f17b7f742c4d23b372235580e8ac2ca8"
     },
     {
       "path": "butter-provider/streamnest-sync.js",
-      "sha256": "43608d60c0fee9c9228efea0698c765041154ba04d5e50d67d83fde687246431"
+      "sha256": "82517c1326b8524e11b7b2ad3dd83e90dd9e7e6645c706bceea68c3bd1669ebe"
     },
     {
       "path": "butter-provider/streamnest-trailers.js",
@@ -349,6 +349,10 @@
     {
       "path": "butter-provider/streamnest-piece-hash.js",
       "sha256": "9508c7a07877eff64261470111b70104e42b7b830dd5cb7c19903877706de82c"
+    },
+    {
+      "path": "butter-provider/streamnest-favorites.js",
+      "sha256": "663f611a33532f4f89f543acd73bd76a34f7a002d2e87aefd1ee87fcd05527da"
     }
   ]
 }

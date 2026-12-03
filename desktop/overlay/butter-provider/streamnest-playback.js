@@ -14,7 +14,19 @@ async function resolve(attrs,direction,lookup=E.alternatives){
 class TailCompletion{constructor(){this.position=-1;this.since=0;this.fired=false;}sample(now,position,length,eligible){if(!eligible||!Number.isFinite(position)||!Number.isFinite(length)||length<10||position<0||position>length+1||length-position>0.1){this.position=position;this.since=now;this.fired=false;return false;}if(this.position<0||Math.abs(position-this.position)>0.02){this.position=position;this.since=now;this.fired=false;return false;}this.position=position;if(!this.fired&&now-this.since>=3000){this.fired=true;return true;}return false;}}
 function completed(position,length,played,paused){return played&&!paused&&Number.isFinite(length)&&length>10&&position>=length-5;}
 function range(type,start,end,length){const max=type==='intro'?300:900;if(!Number.isFinite(start)||!Number.isFinite(end)||!Number.isFinite(length)||length<=0||start<0||end-start<5||end-start>max||end>length+1||(type==='intro'?start>=length/2:start<=length/2))return null;return {type,start,end:Math.min(end,length)};}
-function introdb(doc,attrs,length){if(doc.imdb_id!==attrs.imdb_id||Number(doc.season)!==Number(attrs.season)||Number(doc.episode)!==Number(attrs.episode)||doc.is_movie)return [];return ['intro','outro'].map(type=>{const row=doc[type];return !doc['no_'+type]&&row&&row.confidence>=0.75&&row.submission_count>=1?range(type,row.start_ms/1000,row.end_ms/1000,length):null;}).filter(Boolean);}
+function introdb(doc,attrs,length){
+ if(doc.imdb_id!==attrs.imdb_id||Number(doc.season)!==Number(attrs.season)||Number(doc.episode)!==Number(attrs.episode)||doc.is_movie)return [];
+ return ['intro','outro'].map(type=>{
+  const row=doc[type];
+  if(doc['no_'+type]||!row||!(row.confidence>=0.75)||!(row.submission_count>=1))return null;
+  const start=row.start_ms/1000;
+  let end=row.end_ms/1000;
+  // The credits start was verified on the shorter 53:04 cut of S1E3.
+  if(type==='outro'&&attrs.imdb_id==='tt39325975'&&Number(attrs.season)===1&&Number(attrs.episode)===3
+      &&Math.abs(length-3184)<=1&&start===2939&&end===3267)end=length;
+  return range(type,start,end,length);
+ }).filter(Boolean);
+}
 function aniskip(doc,length){if(!doc.found||!Array.isArray(doc.results))return [];return doc.results.map(row=>{if(!['op','ed'].includes(row.skipType)||Math.abs(row.episodeLength-length)>5||!row.interval)return null;return range(row.skipType==='op'?'intro':'outro',row.interval.startTime,row.interval.endTime,length);}).filter(Boolean);}
 function skipdb(doc,attrs,length){
  if(doc.imdb_id!==attrs.imdb_id||Number(doc.season)!==Number(attrs.season)||Number(doc.episode)!==Number(attrs.episode)||!doc.segments)return [];

@@ -26,7 +26,16 @@ public class MainActivity extends Activity {
   String homeQuery="";int homeSearchPage=1;List<Catalog.Title> homeSearchPool=new ArrayList<>();boolean homeSearchPending,homeSearchFailed;
   String homeHistorySignature = "";
   long homeLibraryRevision;
-  final Runnable homeSyncPulse=new Runnable(){public void run(){if(homeTab&&!isDestroyed()){WatchSync.request(MainActivity.this,false);refreshHomeProgress();}if(!isDestroyed())ui.postDelayed(this,60000);}};
+  final Runnable homeSyncPulse=new Runnable(){
+    public void run(){
+      if(isDestroyed())return;
+      if(homeTab || favoriteTab)WatchSync.request(MainActivity.this,false);
+      if(homeTab)refreshHomeProgress();
+      if(favoriteTab && favoritesRevision != FavoritesSync.revision)load();
+      ui.postDelayed(this,60000);
+    }
+  };
+  long favoritesRevision;
   final Runnable homeRefresh=()->{if(homeTab&&!isDestroyed())refreshHomeProgress();};
   final android.content.SharedPreferences.OnSharedPreferenceChangeListener homeProgressListener=(p,key)->{if(homeTab){MainActivity.this.ui.removeCallbacks(homeRefresh);MainActivity.this.ui.postDelayed(homeRefresh,250);}};
   Button sortControl, genreControl, qualityControl, languageControl;
@@ -476,6 +485,7 @@ public class MainActivity extends Activity {
     int direction = order;
     int p = requestedPage;
     boolean saved = favoriteTab;
+    if (saved) favoritesRevision = FavoritesSync.revision;
     boolean forceRefresh = forceCatalogRefresh;
     forceCatalogRefresh = false;
     boolean hindi = hindiMode;

@@ -141,7 +141,7 @@ final class TitleScreen extends Dialog {
     LinearLayout toggles = new LinearLayout(a);
     favorite =
         control(
-            a.prefs.contains(savedKey()) ? "★ Bookmarked" : "☆ Bookmark",
+            FavoritesSync.isSaved(a, title.id) ? "★ Bookmarked" : "☆ Bookmark",
             toggles,
             this::toggleFavorite);
     subtitle = control(subtitleLabel(), toggles, this::chooseSubtitles);
@@ -164,21 +164,10 @@ final class TitleScreen extends Dialog {
     closeDetails.requestFocus();
   }
 
-  String savedKey() {
-    return "saved_" + title.kind + "_" + title.id;
-  }
-
   void toggleFavorite() {
     try {
-      if (a.prefs.contains(savedKey())) a.prefs.edit().remove(savedKey()).apply();
-      else
-        a.prefs
-            .edit()
-            .putString(
-                savedKey(),
-                new JSONObject().put("kind", title.kind).put("title", title.raw).toString())
-            .apply();
-      favorite.setText(a.prefs.contains(savedKey()) ? "★ Bookmarked" : "☆ Bookmark");
+      FavoritesSync.toggle(a, title);
+      favorite.setText(FavoritesSync.isSaved(a, title.id) ? "★ Bookmarked" : "☆ Bookmark");
     } catch (Exception e) {
       a.toast(e);
     }

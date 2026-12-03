@@ -132,6 +132,7 @@ final class WatchSync {
               remote.getLong("revision"));
       if (!response.optBoolean("conflict")) {
         try { ManualWatched.sync(c,pairing); } catch(Exception ignored) { /* Independent watched preferences retry. */ }
+        try { FavoritesSync.sync(c,pairing); } catch(Exception ignored) { /* Retry independently. */ }
         try { HomeSync.sync(c,pairing); } catch(Exception ignored) { /* Progress already synced; Home retries. */ }
         return;
       }
