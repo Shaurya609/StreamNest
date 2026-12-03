@@ -48,7 +48,8 @@ class TorrentEngine implements AutoCloseable {
   volatile long statusRequestAt,statusGeneration;
   int pieceLength;
   final PieceAvailability available = new PieceAvailability();
-  final java.util.concurrent.atomic.AtomicBoolean startupHints=new java.util.concurrent.atomic.AtomicBoolean(true);
+  final RangeDeadlines rangeDeadlines = new RangeDeadlines();
+  private boolean startupHints = true;
   NanoHTTPD server;
   final java.util.concurrent.CountDownLatch resumeSaved =
       new java.util.concurrent.CountDownLatch(1);
@@ -251,7 +252,7 @@ class TorrentEngine implements AutoCloseable {
                   req.getMethod() == Method.HEAD
                       ? new ByteArrayInputStream(new byte[0])
                       : new PieceStream(range.start, range.end);
-              if(input instanceof PieceStream){PieceStream stream=(PieceStream)input;traced=stream;ranges.state(stream.rangeId,"prioritizing");if(startupHints.compareAndSet(true,false))handle.clearPieceDeadlines();prioritize(range.start);}
+              if (input instanceof PieceStream) traced = (PieceStream) input;
               String mime =
                   video.getName().toLowerCase().endsWith("mkv") ? "video/x-matroska" : "video/mp4";
               Response res =
@@ -304,12 +305,23 @@ class TorrentEngine implements AutoCloseable {
     return StartupBuffer.ready(size, offset, pieceLength, available::has);
   }
 
-  void prioritize(long position) {
-    if (closed || handle == null || !handle.isValid()) return;
-    int start = (int) ((offset + position) / pieceLength),
-        last = (int) ((offset + size - 1) / pieceLength);
-    for (int p = start; p <= Math.min(last, start + (lite ? 16 : 24)); p++)
-      handle.setPieceDeadline(p, (p - start) * 150);
+  void prioritize(long reader, int first, int last) {
+    TorrentHandle active = handle;
+    if (closed || active == null || !active.isValid()) return;
+    if (startupHints) {
+      active.clearPieceDeadlines();
+      startupHints = false;
+    }
+    rangeDeadlines.update(reader, first, Math.min(last, first + (lite ? 16 : 24)),
+        available::has, active::setPieceDeadline, active::resetPieceDeadline);
+  }
+
+  void releasePriority(long reader) {
+    synchronized (rangeDeadlines) {
+      TorrentHandle active = handle;
+      if (closed || active == null || !active.isValid()) return;
+      rangeDeadlines.remove(reader, available::has, active::setPieceDeadline, active::resetPieceDeadline);
+    }
   }
 
   String status() {
@@ -381,7 +393,7 @@ class TorrentEngine implements AutoCloseable {
   }
 
   public synchronized void close() {
-    closed = true;
+    synchronized (rangeDeadlines) { closed = true; }
     url = null;
     if (server != null) server.stop();
     if (session != null) {
@@ -425,11 +437,18 @@ class TorrentEngine implements AutoCloseable {
       int piece = (int) ((offset + pos) / pieceLength);
       long waitUntil = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
       // Hundreds of small HTTP reads can belong to one piece; set its window once.
-      if (piece != priorityPiece) { ranges.state(rangeId,"prioritizing");prioritize(pos); priorityPiece = piece; }
+      if (piece != priorityPiece) {
+        ranges.state(rangeId, "prioritizing");
+        synchronized (rangeDeadlines) {
+          if (!ended) prioritize(rangeId, piece, (int) ((offset + end) / pieceLength));
+        }
+        priorityPiece = piece;
+      }
       while (!closed && !ended && !available.has(piece)) {
         ranges.waiting(rangeId,pos);
         if (System.nanoTime() > waitUntil){
           ranges.state(rangeId,"timeout");
+          releasePriority(rangeId);
           throw new IOException("Timed out buffering video");
         }
         try {
@@ -455,7 +474,11 @@ class TorrentEngine implements AutoCloseable {
     public void close() throws IOException {
       ended = true;
       ranges.close(rangeId);
-      if (file != null) file.close();
+      try {
+        releasePriority(rangeId);
+      } finally {
+        if (file != null) file.close();
+      }
     }
   }
 }
