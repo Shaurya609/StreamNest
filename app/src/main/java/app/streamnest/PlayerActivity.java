@@ -592,7 +592,8 @@ public class PlayerActivity extends Activity {
     if (visible && auto && !running) skipBackground.freeze(changed);
     else skipBackground.progress((5000-skipRemaining+(running ? 500 : 0))/5000f,visible && auto,changed);
     if (visible) {
-      String label = activeSegment.type.equals("intro") ? "Skip Intro" : "Skip Credits";
+      String label = activeSegment.type.equals("recap") ? "Skip Recap"
+          : activeSegment.type.equals("intro") ? "Skip Intro" : "Skip Credits";
       skipSegment.setText(label + (auto ? "  " + Math.max(1, (skipRemaining + 999) / 1000) + "s" : ""));
       skipSegment.setContentDescription(label);
       if (auto && skipRemaining <= 0) {

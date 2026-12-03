@@ -779,7 +779,7 @@
                 if(!segment)this._streamnestSkip.css('--skip-progress','0%');
                 else if(auto&&!this.video.paused())this._streamnestSkip.css('--skip-progress',Math.max(0,Math.min(100,(5500-this._skipRemaining)/50))+'%');
                 if(segment){
-                    const label=segment.type==='intro'?'Skip Intro':'Skip Credits';
+                    const label=segment.type==='recap'?'Skip Recap':segment.type==='intro'?'Skip Intro':'Skip Credits';
                     this._streamnestSkip.text(label+(auto?'  '+Math.max(1,Math.ceil(this._skipRemaining/1000))+'s':'')).attr({'title':label,'aria-label':label});
                     if(auto&&this._skipRemaining<=0){this._skipCancelled=true;this.player.currentTime(segment.end);}
                 }

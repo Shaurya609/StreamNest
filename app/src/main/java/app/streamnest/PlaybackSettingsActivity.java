@@ -50,7 +50,7 @@ public class PlaybackSettingsActivity extends Activity {
     box.addView(preload);
     label(box,"Starts after the current episode is fully downloaded. Uses additional storage and bandwidth. Previous episode data is removed only after the next video starts playing.",14);
     Switch skip = new Switch(this);
-    skip.setText("Show intro and credits skip buttons");
+    skip.setText("Show recap, intro and credits skip buttons");
     skip.setTextColor(Color.WHITE);
     skip.setChecked(getSharedPreferences("playback", 0).getBoolean("skipButtons", true));
     skip.setOnCheckedChangeListener(

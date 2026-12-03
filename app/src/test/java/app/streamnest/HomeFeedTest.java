@@ -21,7 +21,7 @@ public class HomeFeedTest {
   JSONObject doc=new JSONObject().put("imdb_id","123").put("torrents",new JSONArray().put(row));assertEquals(1,EztvEpisodes.parse(doc,"tt123",1,1).size());row.put("title","Show S01E02 720p WEB");assertTrue(EztvEpisodes.parse(doc,"tt123",1,1).isEmpty());
  }
  @Test public void confirmedNoSegmentsDoNotFallBack()throws Exception{
- final int[] calls={0};List<SkipSegments.Segment> rows=SkipSegments.load("tt123",1,1,1,120000,url->{calls[0]++;return new JSONObject().put("imdb_id","tt123").put("season",1).put("episode",1).put("no_intro",true).put("no_outro",true);});assertTrue(rows.isEmpty());assertEquals(1,calls[0]);
+ final int[] calls={0};List<SkipSegments.Segment> rows=SkipSegments.load("tt123",1,1,1,120000,url->{calls[0]++;return new JSONObject().put("imdb_id","tt123").put("season",1).put("episode",1).put("no_intro",true).put("no_outro",true).put("no_recap",true);});assertTrue(rows.isEmpty());assertEquals(1,calls[0]);
  }
  @Test public void fillerMetadataRejectsOtherPageAndNonBooleanFlags()throws Exception{
  JSONArray data=new JSONArray().put(new JSONObject().put("mal_id",1).put("filler",true)).put(new JSONObject().put("mal_id",101).put("filler",true)).put(new JSONObject().put("mal_id",102).put("filler","yes"));
@@ -35,5 +35,16 @@ public class HomeFeedTest {
  @Test public void completedEpisodeOffersKnownNextAndFinaleDisappears()throws Exception{
  Catalog.Title t=title("tt1","animes","action");t.raw.put("homeEpisodeOrder",new JSONArray().put("1:1").put("1:2").put("2:1"));
  List<HomeFeed.Card> cards=HomeFeed.build(Arrays.asList(t),new JSONObject().put("episode:tt1:1:2",progress(1,true)),12).get(0).cards;assertEquals("episode:tt1:2:1",cards.get(0).historyKey);assertTrue(cards.get(0).progress.getBoolean("nextEpisode"));assertTrue(HomeFeed.build(Arrays.asList(t),new JSONObject().put("episode:tt1:1:1",progress(1,true)).put("episode:tt1:1:2",progress(2,true)).put("episode:tt1:2:1",progress(3,true)),12).get(0).cards.isEmpty());
+ }
+ @Test public void recapUsesValidatedFallbackAndOnlyAppearsInItsInterval()throws Exception{
+  JSONObject identity=new JSONObject().put("imdb_id","tt123").put("season",1).put("episode",1);
+  JSONObject recap=new JSONObject().put("start_ms",5000).put("end_ms",45000).put("confidence",1).put("match","exact");
+  List<SkipSegments.Segment> rows=SkipSegments.load("tt123",1,1,0,3600000,url->
+      new JSONObject(identity.toString()).put("no_intro",true).put("no_outro",true)
+      .put("segments",new JSONObject().put("recap",recap)));
+  assertEquals(1,rows.size());
+  assertEquals("recap",SkipSegments.active(rows,5000).type);
+  assertNull(SkipSegments.active(rows,45000));
+  assertNull(SkipSegments.range("recap",2000000,2045000,3600000));
  }
 }

@@ -18,7 +18,7 @@ final class SkipSegments {
 
   static Segment range(String type, double start, double end, long length) {
     long s = (long) start, e = (long) end;
-    long max = type.equals("intro") ? 300000 : 900000;
+    long max = type.equals("outro") ? 900000 : 300000;
     return Double.isFinite(start)
             && Double.isFinite(end)
             && s >= 0
@@ -26,7 +26,7 @@ final class SkipSegments {
             && e - s <= max
             && length > 0
             && e <= length + 1000
-            && (type.equals("intro") ? s < length / 2 : s > length / 2)
+            && (type.equals("outro") ? s > length / 2 : s < length / 2)
         ? new Segment(type, s, Math.min(e, length))
         : null;
   }
@@ -37,7 +37,7 @@ final class SkipSegments {
         || season != doc.optInt("season", -1)
         || episode != doc.optInt("episode", -1)
         || doc.optBoolean("is_movie")) return out;
-    for (String type : new String[] {"intro", "outro"}) {
+    for (String type : TYPES) {
       JSONObject row = doc.optJSONObject(type);
       if (doc.optBoolean("no_"+type) || row == null
           || row.optDouble("confidence", 0) < 0.75
@@ -83,7 +83,7 @@ final class SkipSegments {
         || doc.optInt("episode", -1) != episode) return out;
     JSONObject rows = doc.optJSONObject("segments");
     if (rows == null) return out;
-    for (String type : new String[] {"intro", "outro"}) {
+    for (String type : TYPES) {
       JSONObject row = rows.optJSONObject(type);
       if (row == null || !"exact".equals(row.optString("match"))
           || row.optDouble("confidence", 0) < 0.75) continue;
@@ -94,6 +94,12 @@ final class SkipSegments {
     return out;
   }
 
+  private static final String[] TYPES = {"recap", "intro", "outro"};
+
+  private static boolean covered(String type, List<Segment> rows, Set<String> absent) {
+    return absent.contains(type) || rows.stream().anyMatch(row -> type.equals(row.type));
+  }
+
   interface Fetch {JSONObject get(String url)throws Exception;}
   static List<Segment> load(String imdb,int season,int episode,int mal,long length){return load(imdb,season,episode,mal,length,url->CatalogHttp.object(url,null));}
   static List<Segment> load(String imdb, int season, int episode, int mal, long length,Fetch fetch) {
@@ -102,7 +108,7 @@ final class SkipSegments {
     Set<String> absent=new HashSet<>();
     try {
       JSONObject primary=fetch.get("https://api.introdb.app/segments?imdb_id="+imdb+"&season="+season+"&episode="+episode);
-      if(imdb.equals(primary.optString("imdb_id"))&&primary.optInt("season",-1)==season&&primary.optInt("episode",-1)==episode&&!primary.optBoolean("is_movie"))for(String type:new String[]{"intro","outro"})if(primary.optBoolean("no_"+type))absent.add(type);
+      if(imdb.equals(primary.optString("imdb_id"))&&primary.optInt("season",-1)==season&&primary.optInt("episode",-1)==episode&&!primary.optBoolean("is_movie"))for(String type:TYPES)if(primary.optBoolean("no_"+type))absent.add(type);
       out.addAll(
           introdb(
               primary,
@@ -112,7 +118,7 @@ final class SkipSegments {
               length));
     } catch (Exception ignored) {
     }
-    if (out.size()+absent.size() < 2) try {
+    if (out.size()+absent.size() < TYPES.length) try {
       JSONObject doc = fetch.get("https://api.skipdb.tv/api/segments?imdb_id="
           + imdb + "&season=" + season + "&episode=" + episode
           + "&duration=" + (length / 1000.0) + "&adjust=none");
@@ -121,7 +127,7 @@ final class SkipSegments {
     } catch (Exception ignored) {}
     // A root MAL ID is valid only for the explicitly mapped first season; never guess later-season
     // offsets.
-    if (mal > 0 && season == 1 && out.size()+absent.size() < 2)
+    if (mal > 0 && season == 1 && (!covered("intro",out,absent)||!covered("outro",out,absent)))
       try {
         for (Segment segment :
             aniskip(

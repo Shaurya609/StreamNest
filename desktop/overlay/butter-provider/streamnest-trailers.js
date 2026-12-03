@@ -8,5 +8,42 @@ async function resolve(title,fetch=require('./streamnest-net'),now=Date.now()){
  const job=(async()=>{const deadline=Date.now()+10000;const doc=await fetch('https://v3-cinemeta.strem.io/meta/'+kind+'/'+id+'.json',deadline),ids=candidates(doc.meta,id);let value=null,failed=false;for(const yt of ids.slice(0,3)){if(Date.now()>=deadline)break;try{const data=await fetch('https://www.youtube.com/oembed?url='+encodeURIComponent(url(yt))+'&format=json',deadline);if(data&&data.provider_name==='YouTube'&&typeof data.title==='string'&&data.title.trim()){value={id:yt,url:url(yt),title:data.title.slice(0,200),author:String(data.author_name||'').slice(0,120)};break;}}catch(e){failed=true;}}if(!failed||value){cache.set(key,{value,expires:now+(value?86400000:1800000)});while(cache.size>128)cache.delete(cache.keys().next().value);}return value;})();pending.set(key,job);try{return await job;}finally{pending.delete(key);}
 }
 function open(value,opener=link=>nw.Shell.openExternal(link)){const link=url(value);if(!link)throw Error('Trailer unavailable');opener(link);}
-function attach(view,button){const version=view._trailerGeneration=(view._trailerGeneration||0)+1;button.hide().attr({role:'button',tabindex:0,'aria-label':'Watch trailer on YouTube'});button.off('.snTrailer').on('focus.snTrailer',()=>button.css({outline:'2px solid #99c5ff',outlineOffset:'2px'})).on('blur.snTrailer',()=>button.css({outline:'',outlineOffset:''}));module.exports.resolve(view.model.attributes).then(result=>{if(view.isDestroyed()||version!==view._trailerGeneration||!result)return;view._streamnestTrailer=result.url;button.empty().append('<i class="fa fa-play" aria-hidden="true"></i>').append(' Trailer · YouTube').attr('title','Opens in YouTube or your browser').show();button.on('click.snTrailer',event=>{event.preventDefault();event.stopImmediatePropagation();if(!button.prop('disabled')&&!button.hasClass('disabled'))module.exports.open(result.url);});button.on('keydown.snTrailer',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopImmediatePropagation();button.trigger('click');}}).on('keyup.snTrailer',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopImmediatePropagation();}});}).catch(()=>{});}
-module.exports={videoId,url,candidates,resolve,open,attach,clear(){cache.clear();pending.clear();}};
+function play(value,doc){
+ const id=videoId(value);if(!id)throw Error('Trailer unavailable');
+ const previous=doc.getElementById('streamnest-trailer-dialog');
+ if(previous){if(previous.open)previous.close();previous.remove();}
+ const dialog=doc.createElement('dialog');
+ dialog.id='streamnest-trailer-dialog';
+ dialog.setAttribute('aria-label','YouTube trailer');
+ dialog.style.cssText='width:min(904px,90vw);max-height:90vh;background:#17181b;color:white;border:1px solid #596478;padding:16px';
+ const controls=doc.createElement('div');
+ controls.style.cssText='display:flex;gap:12px;margin-bottom:12px';
+ for(const [label,action] of [['Close trailer',()=>dialog.close()],['Open in YouTube',()=>{dialog.close();module.exports.open(id);}]]){
+  const button=doc.createElement('button');button.type='button';button.textContent=label;button.addEventListener('click',action);controls.appendChild(button);
+ }
+ dialog.appendChild(controls);
+ const player=doc.createElement('webview');
+ const embed='https://www.youtube.com/embed/'+id+'?playsinline=1';
+ player.setAttribute('partition','streamnest-trailers');
+ player.setAttribute('aria-label','YouTube trailer player');
+ player.style.cssText='display:block;width:100%;height:min(52vw,70vh);min-height:200px;background:black';
+ dialog.appendChild(player);doc.body.appendChild(dialog);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ dialog.showModal();
+ player.addEventListener('newwindow',event=>event.preventDefault());
+ player.addEventListener('loadabort',event=>{
+  if(!event.isTopLevel||event.code===-3||!player.isConnected)return;
+  const message=doc.createElement('p');message.textContent='Embedded playback is unavailable. Open the trailer in YouTube.';
+  player.replaceWith(message);
+ });
+ try{
+  player.request.onBeforeSendHeaders.addListener(details=>({
+   requestHeaders:details.requestHeaders.filter(header=>header.name.toLowerCase()!=='referer')
+    .concat({name:'Referer',value:'https://streamnest/'})
+  }),{urls:['https://www.youtube.com/embed/*'],types:['main_frame']},['blocking','requestHeaders','extraHeaders']);
+ }catch(error){/* The external player remains available on unsupported runtimes. */}
+ player.setAttribute('src',embed);
+ return dialog;
+}
+function attach(view,button){const version=view._trailerGeneration=(view._trailerGeneration||0)+1;button.hide().attr({role:'button',tabindex:0,'aria-label':'Play trailer'});button.off('.snTrailer').on('focus.snTrailer',()=>button.css({outline:'2px solid #99c5ff',outlineOffset:'2px'})).on('blur.snTrailer',()=>button.css({outline:'',outlineOffset:''}));module.exports.resolve(view.model.attributes).then(result=>{if(view.isDestroyed()||version!==view._trailerGeneration||!result)return;view._streamnestTrailer=result.url;button.empty().append('<i class="fa fa-play" aria-hidden="true"></i>').append(' Trailer').attr('title','Play trailer').show();button.on('click.snTrailer',event=>{event.preventDefault();event.stopImmediatePropagation();if(!button.prop('disabled')&&!button.hasClass('disabled'))module.exports.play(result.url,button[0].ownerDocument);});button.on('keydown.snTrailer',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopImmediatePropagation();button.trigger('click');}}).on('keyup.snTrailer',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopImmediatePropagation();}});}).catch(()=>{});}
+module.exports={videoId,url,candidates,resolve,open,play,attach,clear(){cache.clear();pending.clear();}};

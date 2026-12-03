@@ -37,7 +37,7 @@ test('anime reverse mapping requires exact TV identity and matching title',()=>{
 
 test('confirmed absence prevents fallback from inventing a skip segment',async()=>{
  const P=require('../overlay/butter-provider/streamnest-playback');let calls=0;
- const rows=await P.segments({imdb_id:'tt123',season:1,episode:1,malId:1},120,async()=>{calls++;return {imdb_id:'tt123',season:1,episode:1,no_intro:true,no_outro:true};});assert.deepEqual(rows,[]);assert.equal(calls,1);
+ const rows=await P.segments({imdb_id:'tt123',season:1,episode:1,malId:1},120,async()=>{calls++;return {imdb_id:'tt123',season:1,episode:1,no_intro:true,no_outro:true,no_recap:true};});assert.deepEqual(rows,[]);assert.equal(calls,1);
 });
 test('series lookup remains available when the primary index fails',async()=>{
  const D=require('../overlay/butter-provider/streamnest-discovery');const d=D.create({get:async()=>{throw Error('offline');},series:async()=>[{url:'magnet:?xt=urn:btih:'+'a'.repeat(40),quality:'720p',fileIndex:-1,provider:'EZTV',seed:3}]});assert.equal((await d.find('tt123',1,1))[0].provider,'EZTV');
@@ -59,4 +59,16 @@ test('completed episode offers the next known episode and completed finale disap
  const t={...title('tt1','animes'),homeEpisodeOrder:['1:1','1:2','2:1']},completed={'episode:tt1:1:2':{positionMs:0,durationMs:1200000,updatedAt:2,completed:true}};
  const cards=H.build([t],completed)[0].cards;assert.equal(cards.length,1);assert.equal(cards[0].historyKey,'episode:tt1:2:1');assert.equal(cards[0].progress.nextEpisode,true);
  assert.equal(H.build([t],{...completed,'episode:tt1:1:1':{...completed['episode:tt1:1:2'],updatedAt:1},'episode:tt1:2:1':{positionMs:0,durationMs:1200000,updatedAt:3,completed:true}})[0].cards.length,0);
+});
+
+test('recap markers honor exact fallback identity and early playback bounds',async()=>{
+ const P=require('../overlay/butter-provider/streamnest-playback');
+ const id={imdb_id:'tt123',season:1,episode:1};
+ const recap={start_ms:5000,end_ms:45000,confidence:1,match:'exact',submission_count:1};
+ const rows=await P.segments(id,3600,async url=>url.includes('introdb')
+   ?{...id,no_intro:true,no_outro:true}:{...id,segments:{recap}});
+ assert.deepEqual(rows,[{type:'recap',start:5,end:45}]);
+ assert.equal(P.active(rows,5).type,'recap');
+ assert.deepEqual(P.skipdb({...id,segments:{recap:{...recap,match:'estimated'}}},id,3600),[]);
+ assert.equal(P.range('recap',2000,2050,3600),null);
 });
