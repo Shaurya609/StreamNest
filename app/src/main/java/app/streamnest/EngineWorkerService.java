@@ -14,6 +14,8 @@ public class EngineWorkerService extends Service {
  {controlThread.start();}
  final Handler control=new Handler(controlThread.getLooper());
  private final Object lifecycleLock = new Object();
+ private final Handler shutdownHandler = new Handler(Looper.getMainLooper());
+ private final Runnable forceExit = this::terminate;
  final ExecutorService worker=Executors.newSingleThreadExecutor();
  long memoryAt;volatile long memoryMb;final java.util.concurrent.atomic.AtomicBoolean memoryBusy=new java.util.concurrent.atomic.AtomicBoolean();
  volatile Thread engineThread;int stackReports;final java.util.concurrent.atomic.AtomicBoolean stackBusy=new java.util.concurrent.atomic.AtomicBoolean();
@@ -56,7 +58,7 @@ public class EngineWorkerService extends Service {
     if(m.what==ABORT){android.os.Process.killProcess(android.os.Process.myPid());return;}
     if(m.what==REPORT&&stackReports<3&&engineThread!=null&&stackBusy.compareAndSet(false,true)){stackReports++;new Thread(()->{try{org.json.JSONArray frames=new org.json.JSONArray();for(StackTraceElement f:engineThread.getStackTrace())if(frames.length()<12&&f.getLineNumber()>0)frames.put(f.getClassName()+"."+f.getMethodName()+":"+f.getLineNumber());Bundle report=new Bundle();report.putString("token",token);report.putString("report",DiagnosticData.clean(new org.json.JSONObject().put("stage","worker").put("frames",frames).put("workerAgeMs",Math.max(0,(System.nanoTime()-engine.workerPulse)/1000000)).put("peers",engine.diagnosticPeers).put("downloadKbps",engine.diagnosticKbps).put("percent",engine.diagnosticPercent)).toString());send(REPORT,report);}catch(Exception ignored){}finally{stackBusy.set(false);}},"worker-stack").start();return;}
 
-    if(m.what==STOP){stopping=true;if(engine!=null)engine.closed=true;else {Bundle done=new Bundle();done.putString("token",token);send(CLOSED,done);terminate();}}
+    if(m.what==STOP){scheduleShutdown();stopping=true;if(engine!=null)engine.closed=true;else {Bundle done=new Bundle();done.putString("token",token);send(CLOSED,done);terminate();}}
     else if(m.what==PROMOTE&&engine!=null)engine.promote();
    }
   }
@@ -89,6 +91,7 @@ public class EngineWorkerService extends Service {
  final Runnable ticker=new Runnable(){public void run(){if(android.os.SystemClock.elapsedRealtime()-memoryAt>30000&&memoryBusy.compareAndSet(false,true)){memoryAt=android.os.SystemClock.elapsedRealtime();new Thread(()->{try{memoryMb=android.os.Debug.getPss()/1024;}finally{memoryBusy.set(false);}},"worker-memory").start();}snapshot();control.postDelayed(this,engine==null?500:WorkerCadence.delay(engine.startup.active,engine.preloadOnly));}};
  @Override public void onCreate(){super.onCreate();control.post(ticker);}
  void finishEngine(){try{engine.close();}finally{Bundle d=new Bundle();d.putString("token",token);send(CLOSED,d);control.post(this::terminate);}}
+ void scheduleShutdown(){shutdownHandler.removeCallbacks(forceExit);shutdownHandler.postDelayed(forceExit,1500);}
  void terminate(){stopSelf();new Thread(()->{android.os.SystemClock.sleep(100);android.os.Process.killProcess(android.os.Process.myPid());},"worker-exit").start();}
  @Override public boolean onUnbind(Intent i){
   TorrentEngine active;
@@ -96,7 +99,7 @@ public class EngineWorkerService extends Service {
   if(active==null){stopSelf();return false;}
   active.closed=true;
   // The Android lifecycle can still stop this process if its control looper stalls.
-  new Handler(getMainLooper()).postDelayed(this::terminate,1500);
+  scheduleShutdown();
   return false;
  }
  @Override public void onDestroy(){control.removeCallbacks(ticker);if(engine!=null)engine.closed=true;worker.shutdown();controlThread.quitSafely();super.onDestroy();}

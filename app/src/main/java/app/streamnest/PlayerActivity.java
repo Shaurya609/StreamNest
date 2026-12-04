@@ -623,7 +623,14 @@ public class PlayerActivity extends Activity {
                     && getIntent().getStringExtra("imdb").matches("tt[0-9]+")));
   }
 
+  private static final String WORKER_STOP_MESSAGE =
+      "The previous download worker did not stop. Go back and retry once. If this repeats, restart StreamNest.";
+
   void switchSource(boolean automatic) {
+    if (RemoteTorrentEngine.shutdownUnconfirmed()) {
+      if (!automatic) Toast.makeText(this, WORKER_STOP_MESSAGE, Toast.LENGTH_LONG).show();
+      return;
+    }
     TorrentEngine starting=StreamService.engine;
     if(starting!=null&&starting.storageFailure){if(!automatic)Toast.makeText(this,"Resolve the storage problem in Playback & storage before retrying.",Toast.LENGTH_LONG).show();return;}
     if(StreamService.startupBlocked()||starting!=null&&!(starting instanceof RemoteTorrentEngine)&&starting.startup.active){if(!automatic)Toast.makeText(this,starting==null?"Waiting for engine cleanup":starting.status(),Toast.LENGTH_LONG).show();return;}
@@ -901,6 +908,17 @@ public class PlayerActivity extends Activity {
           if(playedVideo&&currentEngine&&!e.closed){
             if(cacheCommitted!=e&&StreamService.retiring==null&&hasRenderedVideo()){cacheCommitted=e;StreamService.playing(getApplicationContext(),e,getIntent().getStringExtra("episodeIdentity"));}
             EpisodePreload.consider(PlayerActivity.this,e,episodeQueue,neighbour(1));
+          }
+          boolean shutdownUnconfirmed = !playedVideo
+              && (!currentEngine || e.closed || e.url == null)
+              && RemoteTorrentEngine.shutdownUnconfirmed();
+          if (shutdownUnconfirmed) {
+            if (!WORKER_STOP_MESSAGE.contentEquals(status.getText())) {
+              status.setText(WORKER_STOP_MESSAGE);
+              setControlsVisible(true);
+            }
+            ui.postDelayed(this, 1000);
+            return;
           }
           if(currentEngine&&e.closed&&!playedVideo)sourceFailed=true;
           if(currentEngine&&e.storageFailure&&!startupExhausted){persistProgress(false);startupExhausted=true;userPaused=true;player.pause();episodeMessage=e.message;nextSource.setEnabled(false);setControlsVisible(true);new AlertDialog.Builder(PlayerActivity.this).setTitle("Video storage needs attention").setMessage(e.message).setPositiveButton("Playback & storage",(d,w)->{stopService(new Intent(PlayerActivity.this,StreamService.class));startActivity(new Intent(PlayerActivity.this,PlaybackSettingsActivity.class));finish();}).setNegativeButton("Stop",(d,w)->finish()).show();}

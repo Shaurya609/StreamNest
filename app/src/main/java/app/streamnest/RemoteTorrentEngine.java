@@ -16,6 +16,7 @@ class RemoteTorrentEngine extends TorrentEngine {
  final CountDownLatch died=new CountDownLatch(1),drained=new CountDownLatch(1);
  volatile long workerMemoryMb;boolean failureReported;int reportCount;long lastReportAt;final String reportAttempt=Diagnostics.attemptId;
  volatile Messenger remote;volatile int pid,slot=-1;volatile boolean bound,attached,closeStarted,stoppedConfirmed;volatile long snapshotAt;
+ private volatile boolean shutdownTimedOut;
  final Messenger receiver=new Messenger(new Handler(Control.thread.getLooper()){
   @Override public void handleMessage(Message m){
    Bundle d=m.getData();if(!token.equals(d.getString("token")))return;
@@ -53,6 +54,14 @@ class RemoteTorrentEngine extends TorrentEngine {
  synchronized int reserve()throws IOException {synchronized(leases){for(RemoteTorrentEngine e:leases)if(e!=null&&e.root!=null&&e.root.toPath().toAbsolutePath().normalize().equals(root.toPath().toAbsolutePath().normalize()))throw new CacheWriterBusyException();for(int i=0;i<leases.length;i++)if(leases[i]==null){leases[i]=this;return slot=i;}}throw new WorkerSlotsBusyException();}
  static List<File> protectedRoots(){synchronized(leases){List<File> roots=new ArrayList<>();for(RemoteTorrentEngine e:leases)if(e!=null&&e.root!=null)roots.add(e.root);return roots;}}
  static boolean cleanupPending(){synchronized(leases){for(RemoteTorrentEngine e:leases)if(e!=null&&e.closeStarted&&!e.stoppedConfirmed)return true;return false;}}
+ static boolean shutdownUnconfirmed(){
+  synchronized(leases){
+   for(RemoteTorrentEngine e:leases){
+    if(e!=null&&e.shutdownTimedOut&&!e.stoppedConfirmed)return true;
+   }
+   return false;
+  }
+ }
  void confirmDeath(){stoppedConfirmed=true;synchronized(leases){if(slot>=0&&leases[slot]==this)leases[slot]=null;}unbind();died.countDown();}
  Intent service(){return new Intent(context,slot==0?EngineWorkerService.class:PreloadWorkerService.class);}
  Bundle config(){Bundle d=new Bundle();d.putString("token",token);d.putString("source",sourceUrl);d.putString("root",root.getAbsolutePath());d.putString("identity",episodeIdentity);d.putString("filename",expectedFilename);d.putInt("fileIndex",fileIndex);d.putBoolean("episodeRequest",episodeRequest);d.putInt("season",requestedSeason);d.putInt("episode",requestedEpisode);d.putInt("absolute",absoluteEpisode);d.putBoolean("metadata",publicMetadataLookup);d.putBoolean("lite",lite);d.putBoolean("preload",preloadOnly);d.putBoolean("diagnostics",Diagnostics.enabled(context));d.putDouble("resumeFraction",resumeFraction);return d;}
@@ -97,12 +106,16 @@ class RemoteTorrentEngine extends TorrentEngine {
     // Unbinding gives the service lifecycle a second route to stop a worker
     // whose message handler no longer responds. Keep its lease until Binder dies.
     if(died.getCount()>0){mode="unbind_watchdog";unbind();}
-    safe=died.await(2000,TimeUnit.MILLISECONDS);
+    // Allow the lifecycle watchdog and Binder notification time to run on slower devices.
+    safe=died.await(3500,TimeUnit.MILLISECONDS);
    }else{unbind();if(slot>=0)context.stopService(service());}
   }catch(InterruptedException e){Thread.currentThread().interrupt();safe=false;}finally{
    try{Diagnostics.event("torrent.stage",new org.json.JSONObject().put("attemptId",reportAttempt).put("stage","shutdown").put("workerStopMode",safe?mode:"unconfirmed").put("elapsedMs",android.os.SystemClock.elapsedRealtime()-closingAt));}catch(Exception ignored){}
    startup.done();if(safe){stoppedConfirmed=true;unbind();synchronized(leases){if(slot>=0&&leases[slot]==this)leases[slot]=null;}}
   }
-  if(!safe)throw new IllegalStateException("Torrent worker has not stopped; its cache is protected");
+  if(!safe&&!stoppedConfirmed){
+   shutdownTimedOut=true;
+   throw new IllegalStateException("Torrent worker has not stopped; its cache is protected");
+  }
  }
 }
