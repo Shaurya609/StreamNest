@@ -165,3 +165,9 @@ Hidden disposable-profile timings (not actual foreground paint measurements):
 - fresh-profile: shell request495ms; Home cards detected3787ms.
 - warm-profile: shell request456ms; Home cards detected3030ms.
 The earlier0.44.0 baseline observed16748ms first-profile and3004ms repeat-profile Home readiness. Candidate observations are3787ms and3030ms respectively. The original cold run had different OS/file-cache conditions, so these are observations, not a claimed cold-start percentage improvement. Shell-request time is not first visible paint, and antivirus/runtime startup before launch.html remains outside this change.
+
+## Segmented verification and writes for large Windows peer pieces
+
+Large fragmented pieces in the pinned filesystem store are hashed directly from retained peer blocks. WebTorrent compares the SHA-1 digest before the writer starts. The writer uses a single 256 KiB scratch buffer, releases consumed blocks as batches are prepared, and waits for every write before WebTorrent marks the piece available. Existing request budgets account for the full piece during hashing and writing. Small pieces, contiguous webseed payloads and other stores keep their existing paths.
+
+A local TCP peer transfer verified all 128 MiB and produced the same on-disk SHA-1 in six alternating runs. Peak external memory was about 406 MB with segmented writes versus 477–479 MB on the existing path. Peak RSS was about 466–467 MB versus 548 MB. Both the local seeder and downloader were in the same process. This measures the engine under controlled conditions. Windows UI and Android/projector memory are outside this measurement.

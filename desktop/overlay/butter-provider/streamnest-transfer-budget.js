@@ -25,6 +25,7 @@ function install(torrent,preload=false){
   try{return put(index,bytes,done);}catch(error){if(settled)throw error;done(error);}
  };
  torrent._request=function(...args){if(state.pendingBytes+hashState.pendingBytes>=state.writeBytes){state.blockedRequests++;return false;}return request.apply(this,args);};
+ require('./streamnest-piece-store').install(torrent,state);
  return state;
 }
 module.exports={install};

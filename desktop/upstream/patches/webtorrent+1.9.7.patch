@@ -1,5 +1,23 @@
 --- a/node_modules/webtorrent/lib/torrent.js
 +++ b/node_modules/webtorrent/lib/torrent.js
+@@ -490,6 +490,8 @@
+       })
+     }
+ 
++    this.streamnestFileStore = rawStore instanceof FSChunkStore ? rawStore : null
++
+     // don't use the cache if the store is already in memory
+     if (this._storeCacheSlots > 0 && !(rawStore instanceof MemoryChunkStore)) {
+       rawStore = new CacheChunkStore(rawStore, {
+@@ -775,6 +775,8 @@
+     this.files = []
+     this.discovery = null
+     this.store = null
++    this.streamnestFileStore = null
++    this.streamnestVerifyPiece = null
+     this._rarityMap = null
+     this._peers = null
+     this._servers = null
 @@ -1318,11 +1318,11 @@
    _updateWireWrapper (wire) {
      const self = this
@@ -16,3 +34,37 @@
    }
 
    /**
+@@ -1699,17 +1699,14 @@
+ 
+       if (!piece.set(reservation, chunk, wire)) return onUpdateTick()
+ 
+-      const buf = piece.flush()
+-
+-      // TODO: might need to set self.pieces[index] = null here since sha1 is async
+-
+-      sha1(buf, hash => {
++      const verified = (hash, write) => {
+         if (self.destroyed) return
+ 
+         if (hash === self._hashes[index]) {
+           self._debug('piece verified %s', index)
+ 
+-          self.store.put(index, buf, err => {
++          write(err => {
++            if (self.destroyed) return
+             if (err) {
+               self._destroy(err)
+               return
+@@ -1730,7 +1727,11 @@
+           self.emit('warning', new Error(`Piece ${index} failed verification`))
+           onUpdateTick()
+         }
+-      })
++      }
++
++      if (self.streamnestVerifyPiece && self.streamnestVerifyPiece(index, piece, verified)) return
++      const buf = piece.flush()
++      sha1(buf, hash => verified(hash, cb => self.store.put(index, buf, cb)))
+     })
+ 
+     function onUpdateTick () {
