@@ -93,15 +93,26 @@ App.db = Database;
 // Set settings
 App.advsettings = AdvSettings;
 App.settings = Settings;
-App.WebTorrent = new WebTorrent({
-  maxConns     : parseInt(Settings.connectionLimit, 10) || 55,
-  downloadLimit: parseInt(parseFloat(Settings.downloadLimit, 10) * parseInt(Settings.maxLimitMult, 10)) || -1,
-  uploadLimit  : parseInt(parseFloat(Settings.uploadLimit, 10) * parseInt(Settings.maxLimitMult, 10)) || -1,
-  dht          : { concurrency: parseInt(Settings.maxUdpReqLimit, 10) || 16 },
-  secure       : Settings.protocolEncryption || false,
-  tracker      : {
-    announce: Settings.trackers.forced
-  }
+let torrentClient;
+App.hasWebTorrent = function () { return Boolean(torrentClient); };
+function createTorrentClient() {
+  return new (loadWebTorrent())({
+    maxConns     : parseInt(Settings.connectionLimit, 10) || 55,
+    downloadLimit: parseInt(parseFloat(Settings.downloadLimit, 10) * parseInt(Settings.maxLimitMult, 10)) || -1,
+    uploadLimit  : parseInt(parseFloat(Settings.uploadLimit, 10) * parseInt(Settings.maxLimitMult, 10)) || -1,
+    dht          : { concurrency: parseInt(Settings.maxUdpReqLimit, 10) || 16 },
+    secure       : Settings.protocolEncryption || false,
+    tracker      : {
+      announce: Settings.trackers.forced
+    }
+  });
+}
+Object.defineProperty(App, 'WebTorrent', {
+  get() {
+    if (!torrentClient) torrentClient = createTorrentClient();
+    return torrentClient;
+  },
+  set(client) { torrentClient = client; }
 });
 
 App.plugins = {};
@@ -306,9 +317,26 @@ win.on('restore', function () {
   $('.sh-poster').hasClass('active') ? posterZoom() : null;
 });
 
+function cleanupAfterClose() {
+  if (App.settings.deleteTmpOnClose) {
+    deleteFolder(App.settings.tmpLocation);
+  }
+  if (App.settings.separateDownloadsDir && !App.settings.continueSeedingOnStart) {
+    deleteFolder(App.settings.downloadsLocation + '/TorrentCache/');
+  }
+  deleteLogs();
+}
+
 // Now this function is used via global keys (cmd+q and alt+f4)
 function close() {
   win.hide();
+
+  if (!App.hasWebTorrent()) {
+    try { cleanupAfterClose(); }
+    catch (err) { win.error(err); }
+    win.close(true);
+    return;
+  }
 
   // If the WebTorrent is destroyed, that means the user has already clicked the close button.
   // Try to let the WebTorrent destroy from that closure. Even if it fails, the window will close.
@@ -339,13 +367,7 @@ function close() {
           if (err) {
             return onError(err);
           }
-          if (App.settings.deleteTmpOnClose) {
-            deleteFolder(App.settings.tmpLocation);
-          }
-          if (App.settings.separateDownloadsDir && !App.settings.continueSeedingOnStart) {
-            deleteFolder(App.settings.downloadsLocation + '/TorrentCache/');
-          }
-          deleteLogs();
+          cleanupAfterClose();
           win.close(true);
         } catch (err) {
           return onError(err);

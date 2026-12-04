@@ -1,7 +1,6 @@
 (function (App) {
     'use strict';
 
-    var srt2vtt = require('srt-to-vtt');
 
     var self;
 
@@ -73,7 +72,7 @@
             try {
                 const srtPath = data.path;
                 const vttPath = srtPath.replace('.srt', '.vtt');
-                const source = fs.createReadStream(srtPath), converter = srt2vtt(), output = fs.createWriteStream(vttPath);
+                const source = fs.createReadStream(srtPath), converter = require('srt-to-vtt')(), output = fs.createWriteStream(vttPath);
                 let completed = false;
                 function done(error) { if(completed)return;completed=true;cb(error,error?null:{vtt:vttPath,srt:srtPath,encoding:'utf8'}); }
                 source.on('error',done);converter.on('error',done);output.on('error',done);

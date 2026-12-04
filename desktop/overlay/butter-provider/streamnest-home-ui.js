@@ -27,6 +27,22 @@ function install(App,$){
    this.host=$('<main class="sn-home" aria-label="Home"></main>');this.$('.list-region').empty().append(this.host);App.currentview='home';
    this.searchForm=$('<form class="sn-home-search" role="search">').appendTo(this.host);this.searchInput=$('<input type="search" maxlength="200" aria-label="Search movies, series and anime" placeholder="Search movies, series and anime">').appendTo(this.searchForm);$('<button type="submit" aria-label="Search all titles">').text('Search').appendTo(this.searchForm);$('<button type="button">').text('Clear').on('click',()=>this.clearSearch()).appendTo(this.searchForm);this.openStatus=$('<p class="sn-home-open-status" role="status" aria-live="polite" hidden>').appendTo(this.host);this.results=$('<section class="sn-home-results">').appendTo(this.host);this.searchForm.on('submit',e=>{e.preventDefault();this.beginSearch(this.searchInput.val(),1);});this.searchInput.on('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.clearSearch();}});
 
+   const viewWindow=document.defaultView;
+   this.results.on('pointerdown', '.sn-card,.sn-remove-continue', event=>{
+    if(event.button===0)this.homePress=event.originalEvent.pointerId;
+   });
+   this.finishHomePress=event=>{
+    if(this.homePress==null||(event.type!=='blur'&&event.pointerId!==this.homePress))return;
+    // The native click follows pointerup. Paint only after it can reach its original button.
+    clearTimeout(this.homePressTimer);
+    this.homePressTimer=setTimeout(()=>{
+     this.homePress=null;
+     const rows=this.pendingHomePaint;this.pendingHomePaint=null;
+     if(rows&&!this.isDestroyed())this.paint(rows);
+    },0);
+   };
+   for(const name of ['pointerup','pointercancel','blur'])viewWindow.addEventListener(name,this.finishHomePress,true);
+
    this.layoutHome=()=>this.host.css('top',Math.max(0,this.bar.el.getBoundingClientRect().bottom)+'px');this.layoutHome();document.defaultView.addEventListener('resize',this.layoutHome);if(document.defaultView.ResizeObserver){this.homeResize=new document.defaultView.ResizeObserver(this.layoutHome);this.homeResize.observe(this.bar.el);}
    this.listenTo(App.vent,'player:close show:closeDetail movie:closeDetail',()=>{setTimeout(()=>{if(!this.isDestroyed())this.refresh();},0);});this.lastHomeSync=Date.now();this.refresh();this.timer=setInterval(()=>{if(this.searchQuery)return;if(['player','movie-detail','settings-container'].some(id=>{const node=document.getElementById(id);return node&&node.children.length;}))return;if(Date.now()-this.lastHomeSync>=60000){this.lastHomeSync=Date.now();require('./streamnest-sync').request(true).then(()=>{if(!this.isDestroyed()&&(P.revision!==this.progressRevision||this.libraryRevision!==H.revision))this.refresh();});}if(P.revision!==this.progressRevision||this.libraryRevision!==H.revision)this.refresh();},3000);
   },
@@ -44,6 +60,7 @@ function install(App,$){
    const before=pool.slice();H.enrich(pool,history).then(enriched=>{if((enriched.length!==before.length||enriched.some((row,n)=>row!==before[n]))&&!this.isDestroyed()&&generation===this.homeGeneration&&P.revision===this.progressRevision){this.libraryRevision=H.revision;this.paint(shared(enriched,history));}});
   },
   paint(rows){
+   if(this.homePress!=null){this.pendingHomePaint=rows;return;}
    if(!this.searchQuery)H.savePreview(rows);
    if(this.artworkCleanup)this.artworkCleanup.forEach(stop=>stop());this.artworkCleanup=[];const scroll=this.host.scrollTop(),focused=this.host[0].contains(document.activeElement)?document.activeElement:null,focusId=focused&&focused.getAttribute('data-home-key'),offsets=new Map([...this.host[0].querySelectorAll('.sn-rail')].map(r=>[r.getAttribute('data-home-row'),r.scrollLeft]));this.results.empty();$('<h1>').text(this.searchQuery?'Search results for “'+this.searchQuery+'”':'Something for your next watch').appendTo(this.results);$('<p class="sn-home-note">').text(this.searchQuery?'Movies, series and anime':'Continue where you left off, or find your next favorite.').appendTo(this.results);
    for(const section of rows){if(!section.cards.length&&section.name!=='Continue Watching')continue;$('<h2>').text(section.name).appendTo(this.results);
@@ -86,7 +103,7 @@ function install(App,$){
     }
    }
   },
-  onBeforeDestroy(){clearTimeout(this.homeRefreshTimer);this.searchGeneration=(this.searchGeneration||0)+1;if(this.artworkCleanup)this.artworkCleanup.forEach(stop=>stop());clearInterval(this.timer);document.defaultView.removeEventListener('resize',this.layoutHome);if(this.homeResize)this.homeResize.disconnect();this.homeGeneration=(this.homeGeneration||0)+1;}
+  onBeforeDestroy(){clearTimeout(this.homePressTimer);for(const name of ['pointerup','pointercancel','blur'])document.defaultView.removeEventListener(name,this.finishHomePress,true);clearTimeout(this.homeRefreshTimer);this.searchGeneration=(this.searchGeneration||0)+1;if(this.artworkCleanup)this.artworkCleanup.forEach(stop=>stop());clearInterval(this.timer);document.defaultView.removeEventListener('resize',this.layoutHome);if(this.homeResize)this.homeResize.disconnect();this.homeGeneration=(this.homeGeneration||0)+1;}
  });
 }
 module.exports={install};

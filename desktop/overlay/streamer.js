@@ -250,7 +250,7 @@ const StreamNestCache=require("./butter-provider/streamnest-cache");
                 } else {
                     const closingClient=App.WebTorrent;
                     App.streamnestStop=require('./butter-provider/streamnest-recovery').track(done=>closingClient.destroy(error=>{if(!error)require('./butter-provider/streamnest-preload').released(closingClient);done(error);}));
-                    App.WebTorrent = new WebTorrent({
+                    App.WebTorrent = new (loadWebTorrent())({
                         maxConns     : parseInt(Settings.connectionLimit, 10) || 55,
                         downloadLimit: parseInt(parseFloat(Settings.downloadLimit, 10) * parseInt(Settings.maxLimitMult, 10)) || -1,
                         uploadLimit  : parseInt(parseFloat(Settings.uploadLimit, 10) * parseInt(Settings.maxLimitMult, 10)) || -1,

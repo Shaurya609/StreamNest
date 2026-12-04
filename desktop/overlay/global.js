@@ -34,9 +34,6 @@ var _ = require('underscore'),
   // Web
   URI = require('urijs'),
   Trakt = require('trakt.tv'),
-  // Torrent engines
-  WebTorrent = (require('./butter-provider/streamnest-piece-hash').install(require), require('webtorrent')),
-  torrentCollection = require('torrentcollection6'),
   // NodeJS
   child = require('child_process'),
   // package.json
@@ -48,3 +45,18 @@ var _ = require('underscore'),
 
 dayjs.extend(require('dayjs/plugin/relativeTime'));
 dayjs.extend(require('dayjs/plugin/localizedFormat'));
+
+function loadWebTorrent() {
+  require('./butter-provider/streamnest-piece-hash').install(require);
+  return require('webtorrent');
+}
+
+// The collection view is the only consumer. Keep its index libraries off startup.
+Object.defineProperty(window, 'torrentCollection', {
+  configurable: true,
+  get() {
+    const value = require('torrentcollection6');
+    Object.defineProperty(window, 'torrentCollection', { configurable: true, value });
+    return value;
+  }
+});

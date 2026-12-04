@@ -4,7 +4,7 @@
   "files": [
     {
       "path": "app.js",
-      "sha256": "e9fbe8861e8172678b9b57403c20a3f34a830888e7a9fb78ef65a0bd237a8a2f"
+      "sha256": "94525099bacf1a08a7857ffeec23cc0cbe391966d1545c6cc80d40737db2fe6e"
     },
     {
       "path": "bootstrap.js",
@@ -120,7 +120,7 @@
     },
     {
       "path": "butter-provider/streamnest-home-ui.js",
-      "sha256": "9737ad9dfd956c8f0aa5e83fc89c2a752008a147a6d2143cef7e012570e9a0ca"
+      "sha256": "2dc00ea5dc8237cac4bdf49b13a990bca3ec3a221bfbca46b0f3e1f015750b98"
     },
     {
       "path": "butter-provider/streamnest-home.js",
@@ -200,7 +200,7 @@
     },
     {
       "path": "global.js",
-      "sha256": "54a79d14f37eb81013e865b020fb0126bcb880b18f9fe76edda534e21857bc84"
+      "sha256": "fe9e8951586ee9ce18c4d7dd24aab6d919d1d7e9772164267f025340f4996638"
     },
     {
       "path": "lib/providers/opensubtitles.js",
@@ -208,7 +208,7 @@
     },
     {
       "path": "lib/subtitle/generic.js",
-      "sha256": "388e9977199c53a7b3e0c6ea9217cda48ceb2f988382525e7ce4a135df02b112"
+      "sha256": "3c8c0a57bf097ef550376ff853ae653eeea08c0a4dc8443dfe0e3abfa1b617e8"
     },
     {
       "path": "lib/subtitle/server.js",
@@ -252,7 +252,7 @@
     },
     {
       "path": "streamer.js",
-      "sha256": "111ee47e5dffdc68ffb43e194aa1b541e8078a5f976865fe4e441b7516be7ce7"
+      "sha256": "1ed6d4f69151e29243bf332973a679f39b4efdcafcbf797327986a5d9688d7d9"
     },
     {
       "path": "templates/filter-bar.tpl",

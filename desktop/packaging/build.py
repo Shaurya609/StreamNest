@@ -146,6 +146,9 @@ def assemble(skip_install=False):
         replace(app / 'src/app/index.html', '    <script src="bootstrap.js"></script>', '    <script src="bootstrap.js"></script>\n    <script src="smoke.js"></script>')
     # No remote DHT document may change standalone endpoints, branding or account keys.
     replace(app / 'src/app/database.js', 'applyDhtSettings: function (dhtInfo) {', 'applyDhtSettings: function (dhtInfo) { return; /* Legacy config is disabled. */')
+    # The first torrent client is created with the persisted settings already loaded.
+    replace(app / 'src/app/database.js', 'if (Settings.protocolEncryption) {',
+            'if (!App.hasWebTorrent()) return;\n                if (Settings.protocolEncryption) {')
     package = json.loads((UPSTREAM / 'package.json').read_text(encoding='utf8'))
     package.update(name='StreamNest', companyName='StreamNest contributors', version=VERSION,
                    releaseName='Standalone preview', homepage='https://github.com/Shaurya609/StreamNest',
