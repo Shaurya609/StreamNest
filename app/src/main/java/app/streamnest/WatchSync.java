@@ -64,7 +64,12 @@ final class WatchSync {
           String pairing="";try {
             pairing = code(app);
             if (pairing.isEmpty()) return;
-            sync(app, pairing);
+            try {
+              sync(app, pairing);
+            } catch (Exception progressFailure) {
+              if (!(progressFailure instanceof GroupDeletedException)) syncWatched(app, pairing);
+              throw progressFailure;
+            }
             if (pairing.equals(code(app))) {status = "Synced"; SyncGroup.refresh(app);}
           } catch (Exception e) {
             Diagnostics.failure("sync.failed","sync","fetch",e);
@@ -111,6 +116,14 @@ final class WatchSync {
     }
   }
 
+  private static void syncWatched(Context context, String pairing) {
+    try {
+      ManualWatched.sync(context, pairing);
+    } catch (Exception error) {
+      Diagnostics.failure("sync.failed", "sync", "watched", error);
+    }
+  }
+
   static void sync(Context c, String pairing) throws Exception {
     String endpoint = endpoint(c), auth = WatchSyncCrypto.auth(pairing);
     for (int attempt = 0; attempt < 3; attempt++) {
@@ -131,7 +144,7 @@ final class WatchSync {
               WatchSyncCrypto.seal(pairing, merged),
               remote.getLong("revision"));
       if (!response.optBoolean("conflict")) {
-        try { ManualWatched.sync(c,pairing); } catch(Exception ignored) { /* Independent watched preferences retry. */ }
+        syncWatched(c, pairing);
         try { FavoritesSync.sync(c,pairing); } catch(Exception ignored) { /* Retry independently. */ }
         try { HomeSync.sync(c,pairing); } catch(Exception ignored) { /* Progress already synced; Home retries. */ }
         return;

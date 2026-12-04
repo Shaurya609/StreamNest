@@ -180,11 +180,11 @@
     },
     {
       "path": "butter-provider/streamnest-sync.js",
-      "sha256": "82517c1326b8524e11b7b2ad3dd83e90dd9e7e6645c706bceea68c3bd1669ebe"
+      "sha256": "d3c710d5eada3b5c6200ad9b1c3b1bdaf3eff4913b8bf731607e881d4343e915"
     },
     {
       "path": "butter-provider/streamnest-trailers.js",
-      "sha256": "e0a9ec08486bc5974887ca45060a45de1821a53731f2f2f9e799c3d239bcbb3e"
+      "sha256": "6a97c91a1a0b3a51fab0831907d814dd9bf734d3aaa23f9bca7d5bb7cc6460b1"
     },
     {
       "path": "butter-provider/tv.js",
@@ -353,6 +353,10 @@
     {
       "path": "butter-provider/streamnest-favorites.js",
       "sha256": "663f611a33532f4f89f543acd73bd76a34f7a002d2e87aefd1ee87fcd05527da"
+    },
+    {
+      "path": "lib/providers/favorites.js",
+      "sha256": "eab810eb80824478bbabcfa257ed1ce2c0a0f6602807ff23a25b77b38c30c951"
     }
   ]
 }

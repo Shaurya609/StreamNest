@@ -15,20 +15,23 @@ function play(value,doc){
  const dialog=doc.createElement('dialog');
  dialog.id='streamnest-trailer-dialog';
  dialog.setAttribute('aria-label','YouTube trailer');
- dialog.style.cssText='width:min(904px,90vw);max-height:90vh;background:#17181b;color:white;border:1px solid #596478;padding:16px';
+ dialog.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;margin:0;border:0;padding:0;background:#000;color:white;display:flex;flex-direction:column;overflow:hidden';
  const controls=doc.createElement('div');
- controls.style.cssText='display:flex;gap:12px;margin-bottom:12px';
+ controls.style.cssText='display:flex;align-items:center;gap:12px;padding:8px 16px;flex:none;font:15px sans-serif';
+ const heading=doc.createElement('span');heading.textContent='Trailer';heading.style.flex='1';
+ controls.appendChild(heading);
  for(const [label,action] of [['Close trailer',()=>dialog.close()],['Open in YouTube',()=>{dialog.close();module.exports.open(id);}]]){
-  const button=doc.createElement('button');button.type='button';button.textContent=label;button.addEventListener('click',action);controls.appendChild(button);
+  const button=doc.createElement('button');button.type='button';button.textContent=label;button.style.cssText='font:inherit;color:inherit;background:#20242b;border:1px solid #646973;border-radius:4px;padding:7px 12px;cursor:pointer';button.addEventListener('click',action);controls.appendChild(button);
  }
  dialog.appendChild(controls);
  const player=doc.createElement('webview');
  const embed='https://www.youtube.com/embed/'+id+'?playsinline=1';
  player.setAttribute('partition','streamnest-trailers');
  player.setAttribute('aria-label','YouTube trailer player');
- player.style.cssText='display:block;width:100%;height:min(52vw,70vh);min-height:200px;background:black';
+ player.style.cssText='display:flex;flex:1;width:100%;min-height:0;background:black';
  dialog.appendChild(player);doc.body.appendChild(dialog);
- dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ const opener=doc.activeElement;
+ dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected)opener.focus();},{once:true});
  dialog.showModal();
  player.addEventListener('newwindow',event=>event.preventDefault());
  player.addEventListener('loadabort',event=>{

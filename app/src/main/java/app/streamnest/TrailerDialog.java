@@ -19,7 +19,12 @@ final class TrailerDialog {
     Dialog dialog = new Dialog(activity, android.R.style.Theme_Material_NoActionBar);
     LinearLayout root = new LinearLayout(activity);
     root.setOrientation(LinearLayout.VERTICAL);
+    root.setBackgroundColor(android.graphics.Color.BLACK);
     LinearLayout actions = new LinearLayout(activity);
+    actions.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    actions.setPadding(activity.dp(12), 0, activity.dp(12), 0);
+    TextView heading = activity.text("Trailer", 17, -1);
+    actions.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
     ViewGroup.LayoutParams fill = new LinearLayout.LayoutParams(-1, 0, 1);
     activity.button("Close trailer", actions, dialog::dismiss).requestFocus();
     activity.button("Open in YouTube", actions, () -> {
@@ -30,7 +35,7 @@ final class TrailerDialog {
         activity.toast(new Exception("Install YouTube or a browser to watch this trailer"));
       }
     });
-    root.addView(actions);
+    root.addView(actions, new LinearLayout.LayoutParams(-1, -2));
     try {
       WebView player = new WebView(activity);
       root.addView(player, fill);

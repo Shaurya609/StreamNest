@@ -16,6 +16,12 @@ final class TitleScreen extends Dialog {
   LinearLayout root, qualityRow, episodePanel;
   TextView heading, overview, airdate, health;
   Button watch, favorite, subtitle, watched, trailer;
+  private final android.content.SharedPreferences.OnSharedPreferenceChangeListener watchedListener =
+      (prefs, key) -> updateWatchedLabel();
+
+  private void updateWatchedLabel() {
+    if (watched != null) watched.setText(ManualWatched.isWatched(a, title.id) ? "✓ Watched" : "Mark watched");
+  }
   final Map<String, Button> qualityButtons = new LinkedHashMap<>();
   List<Catalog.Source> sources = new ArrayList<>();
   String selectedQuality = "", subtitleLanguage;
@@ -166,6 +172,9 @@ final class TitleScreen extends Dialog {
     super.show();
     getWindow().setLayout(-1, -1);
     closeDetails.requestFocus();
+    a.getSharedPreferences("manual-watched", 0).registerOnSharedPreferenceChangeListener(watchedListener);
+    updateWatchedLabel();
+    WatchSync.request(a, false);
   }
 
   void toggleFavorite() {
@@ -662,6 +671,7 @@ final class TitleScreen extends Dialog {
 
   @Override
   public void dismiss() {
+    a.getSharedPreferences("manual-watched", 0).unregisterOnSharedPreferenceChangeListener(watchedListener);
     if (alternateJob != null) alternateJob.cancel(true);
     if (launchJob != null) launchJob.cancel(true);
     launchGeneration++;

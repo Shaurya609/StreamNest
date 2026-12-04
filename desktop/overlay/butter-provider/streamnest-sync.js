@@ -18,19 +18,34 @@ function device(){let value=config();if(!value.deviceId){value.deviceId=require(
 function groupUpdate(name){const code=config().code;groupQueue=groupQueue.catch(()=>{}).then(()=>performGroupUpdate(name,code));return groupQueue;}
 async function performGroupUpdate(name,code){if(!code||config().code!==code)return;const data=device();if(name!==undefined)data.groupName=name;try{const response=await require('./streamnest-group').call(endpoint(),C.auth(code),'PUT',data);if(config().code===code){group=response;groupError='';lastGroup=Date.now();}return response;}catch(e){if(e.code==='GROUP_DELETED')deleted(code);groupError='Group details unavailable — watch sync still works';throw e;}}
 function refreshGroup(){if(Date.now()-lastGroup<60000)return;lastGroup=Date.now();groupUpdate().catch(()=>{});}
+async function syncWatched(code){
+ try{
+  await require('./streamnest-manual-watched').sync(code,
+   (derived,payload,revision)=>call(payload?'PUT':'GET',derived,payload,revision),()=>config().code);
+ }catch(error){
+  require('./streamnest-diagnostics').event('sync.failed',{stage:'watched'});
+ }
+}
+async function syncWithWatched(code){
+ try{await sync(code);}
+ catch(error){
+  if(error.code!=='GROUP_DELETED')await syncWatched(code);
+  throw error;
+ }
+}
 async function sync(code){
  const progress=require('./streamnest-progress');
  for(let i=0;i<3;i++){
   if(config().code!==code)return;
   const remote=await call('GET',code),incoming=remote.payload?C.open(code,remote.payload):{};
   if(config().code!==code)return;
-  progress.merge(incoming);const result=await call('PUT',code,C.seal(code,progress.records()),remote.revision);if(!result.conflict){try{await require('./streamnest-manual-watched').sync(code,(derived,payload,revision)=>call(payload?'PUT':'GET',derived,payload,revision),()=>config().code);}catch(e){/* Independent watched preferences retry on next sync. */}try{await require('./streamnest-favorites').sync(code,(derived,payload,revision)=>call(payload?'PUT':'GET',derived,payload,revision),()=>config().code);}catch(e){/* Favorites retry independently. */}try{await require('./streamnest-home-sync').sync(code,(derived,payload,revision)=>call(payload?'PUT':'GET',derived,payload,revision),()=>config().code,progress.records(),()=>require('./streamnest-home').load());}catch(e){/* Home retries independently; progress already synced. */}return;}
+  progress.merge(incoming);const result=await call('PUT',code,C.seal(code,progress.records()),remote.revision);if(!result.conflict){await syncWatched(code);try{await require('./streamnest-favorites').sync(code,(derived,payload,revision)=>call(payload?'PUT':'GET',derived,payload,revision),()=>config().code);}catch(e){/* Favorites retry independently. */}try{await require('./streamnest-home-sync').sync(code,(derived,payload,revision)=>call(payload?'PUT':'GET',derived,payload,revision),()=>config().code,progress.records(),()=>require('./streamnest-home').load());}catch(e){/* Home retries independently; progress already synced. */}return;}
  }throw Error('Another device is syncing; retry shortly');
 }
 async function request(force=false){
  if(inFlight){if(force)followup=true;return inFlight;}
  const code=config().code;if(!code||!force&&Date.now()-last<10000)return;
- last=Date.now();inFlight=sync(code).then(()=>{if(config().code===code){status='Synced';refreshGroup();}},error=>{if(error.code==='GROUP_DELETED')deleted(code);else status='Offline — progress stays on this device';}).finally(()=>{inFlight=null;if(followup){followup=false;request(true);}});return inFlight;
+ last=Date.now();inFlight=syncWithWatched(code).then(()=>{if(config().code===code){status='Synced';refreshGroup();}},error=>{if(error.code==='GROUP_DELETED')deleted(code);else status='Offline — progress stays on this device';}).finally(()=>{inFlight=null;if(followup){followup=false;request(true);}});return inFlight;
 }
 async function beforeSelection(){let timer;try{await Promise.race([request(true),new Promise(resolve=>{timer=setTimeout(resolve,2000);})]);}finally{clearTimeout(timer);}}
 
