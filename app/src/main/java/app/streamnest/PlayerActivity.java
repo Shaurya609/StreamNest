@@ -211,7 +211,6 @@ public class PlayerActivity extends Activity {
     button(R.drawable.ic_subtitles, "Subtitles", buttons, this::subtitleMenu);
     nextSource =
         button(R.drawable.ic_retry, "Try another source", buttons, () -> switchSource(false));
-    nextSource.setVisibility(alternatives.size() > 1 ? View.VISIBLE : View.GONE);
     button(R.drawable.ic_stop, "Stop", buttons, this::finish);
     SubtitleFonts.configure(this);
     vlc =
@@ -513,7 +512,6 @@ public class PlayerActivity extends Activity {
                   episodeMessage = null;
                   pause.setImageResource(R.drawable.ic_pause);
                   pause.setContentDescription("Pause");
-                  nextSource.setVisibility(choices.size() > 1 ? View.VISIBLE : View.GONE);
                   subtitleStatus.setText("");
                   time.setText("");
                   seek.setProgress(0);
@@ -626,6 +624,17 @@ public class PlayerActivity extends Activity {
   private static final String WORKER_STOP_MESSAGE =
       "The previous download worker did not stop. Go back and retry once. If this repeats, restart StreamNest.";
 
+  void showSourceOptions() {
+    AlertDialog sources = new AlertDialog.Builder(this)
+        .setTitle("No more sources at this quality")
+        .setMessage("Go back to the title to choose a different quality if available.")
+        .setPositiveButton("Go back", (dialog, which) -> finish())
+        .setNegativeButton("Stay in player", null)
+        .create();
+    sources.setOnDismissListener(dialog -> scheduleHide());
+    sources.show();
+  }
+
   void switchSource(boolean automatic) {
     if (RemoteTorrentEngine.shutdownUnconfirmed()) {
       if (!automatic) Toast.makeText(this, WORKER_STOP_MESSAGE, Toast.LENGTH_LONG).show();
@@ -636,12 +645,10 @@ public class PlayerActivity extends Activity {
     if(StreamService.startupBlocked()||starting!=null&&!(starting instanceof RemoteTorrentEngine)&&starting.startup.active){if(!automatic)Toast.makeText(this,starting==null?"Waiting for engine cleanup":starting.status(),Toast.LENGTH_LONG).show();return;}
     if (changingEpisode) return;
     if (attempt + 1 >= alternatives.size()) {
-      if (!automatic)
-        Toast.makeText(
-                this,
-                "No more sources at this quality. Return to episode details to change quality.",
-                Toast.LENGTH_LONG)
-            .show();
+      if (!automatic) {
+        setControlsVisible(true);
+        showSourceOptions();
+      }
       return;
     }
     resumeAfterSwitch = pendingResume >= 0 ? pendingResume : Math.max(resumeAfterSwitch, Math.max(0, player.getTime()));
