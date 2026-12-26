@@ -1,0 +1,17 @@
+{
+  "generatedAt": 1798290302671,
+  "metrics": {
+    "moviePages": 28,
+    "movieFailures": 0,
+    "seriesPages": 0,
+    "seriesFailures": 2,
+    "tvmaze": 31,
+    "rss": 68
+  },
+  "counts": {
+    "movies": 1473,
+    "shows": 10568,
+    "animes": 2704,
+    "latest": 300
+  }
+}
